@@ -1,7 +1,7 @@
 # 雾山小筑 · AI Passport 徽章版
 
 - [最新保档升级应用固件](https://github.com/wuqi80/misty-sword-retreat-firmware/releases/latest/download/FoloToy-AI-Passport.bin)
-- [通用保档工具下载](https://github.com/wuqi80/misty-sword-retreat-firmware/releases/download/save-tool-v1.0.0/misty-save-tool.zip)
+- [通用保档工具下载](https://github.com/wuqi80/misty-sword-retreat-firmware/releases/download/save-tool-v1.0.1/misty-save-tool.zip)
 - [导出、导入和升级用法](save-tool/README.md)
 - [历史版本](https://github.com/wuqi80/misty-sword-retreat-firmware/releases)
 

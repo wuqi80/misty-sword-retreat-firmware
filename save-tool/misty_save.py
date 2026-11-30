@@ -112,10 +112,20 @@ def connection(port):
             raise ValueError("当前设备不是受支持的 ESP32-C3 徽章。")
         if chip.get_secure_boot_enabled() or chip.get_flash_encryption_enabled():
             raise ValueError("当前徽章启用了安全启动或闪存加密。")
-        if chip.flash_id() >> 16 != 0x17:
-            raise ValueError("当前徽章的闪存容量与受支持型号不一致。")
         chip = chip.run_stub()
-        chip.change_baud(460800)
+        # Reuse esptool's flash initialization and XMC startup handling on this stub.
+        esptool.main(["--chip", "esp32c3", "--port", port, "--baud", "460800",
+                      "--before", "no_reset", "--after", "no_reset_stub",
+                      "--no-stub", "flash_id"], esp=chip)
+        # esptool probes flash before its startup sequence as well. Read the final ID
+        # again so a pre-initialization response cannot survive in esptool's cache.
+        chip.cache["flash_id"] = None
+        flash_id = chip.flash_id()
+        if flash_id in (0x000000, 0xFFFFFF, 0xFFFF3F):
+            raise ValueError("已连接徽章，但未能读取闪存容量。请重新插拔数据线后重试。")
+        if flash_id >> 16 != 0x17:
+            raise ValueError("检测到的闪存容量与受支持的 8 MB 徽章不一致。")
+        chip.flash_set_parameters(8 * 1024 * 1024)
         yield Badge(chip)
     finally:
         try:

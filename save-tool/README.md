@@ -4,7 +4,7 @@
 
 ## 打开工具
 
-1. 下载并解压 [misty-save-tool.zip](https://github.com/wuqi80/misty-sword-retreat-firmware/releases/download/save-tool-v1.0.0/misty-save-tool.zip)。
+1. 下载并解压 [misty-save-tool.zip](https://github.com/wuqi80/misty-sword-retreat-firmware/releases/download/save-tool-v1.0.1/misty-save-tool.zip)。
 2. 安装 Python 3.10 或更新版本，需包含 Tkinter。Windows 和 macOS 可用 [Python 官方安装包](https://www.python.org/downloads/)。首次在解压目录打开终端，运行 `python -m pip install -r requirements.txt`。macOS 若命令是 `python3`，以下两条命令都用 `python3`。
 3. 用数据线连接徽章，在解压目录运行 `python misty_save.py`。窗口中选择徽章串口。操作时设备会重启，请保持 USB 连接。
 

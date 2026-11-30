@@ -1,9 +1,11 @@
+from contextlib import redirect_stdout
+import io
 import json
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import misty_save as tool
 
@@ -58,6 +60,51 @@ class SaveTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.badge = tool.Badge(self.flash)
         self.badge.write = self.flash.write_flash
+
+    def test_esptool_initializes_xmc_before_checking_capacity(self):
+        for found_id, error in ((0x174020, None), (0x164020, "容量与受支持"),
+                                (0xFFFFFF, "未能读取闪存容量")):
+            with self.subTest(found_id=hex(found_id)):
+                rom = Mock(CHIP_NAME="ESP32-C3", secure_download_mode=False)
+                rom.get_secure_boot_enabled.return_value = False
+                rom.get_flash_encryption_enabled.return_value = False
+                rom.flash_id.side_effect = AssertionError("The ROM flash ID was read too early")
+                stub = rom.run_stub.return_value
+                stub.CHIP_NAME = "ESP32-C3"
+                stub.secure_download_mode = False
+                stub.IS_STUB = True
+                stub.cache = {"flash_id": None}
+                stub.get_chip_features.return_value = []
+                stub.get_usb_mode.return_value = None
+                stub.flash_type.return_value = 0
+                stub.read_mac.side_effect = lambda *args: self.flash.read_mac()
+                stub.read_spiflash_sfdp.return_value = 0x20
+                stub.read_flash.side_effect = self.flash.read_flash
+
+                def flash_id():
+                    stub.flash_spi_attach.assert_called_once_with(0)
+                    if stub.cache["flash_id"] is None:
+                        initialized = any(call.args == (0x99,) for call in stub.run_spiflash_command.call_args_list)
+                        stub.cache["flash_id"] = found_id if initialized else 0xFFFFFF
+                    return stub.cache["flash_id"]
+
+                stub.flash_id.side_effect = flash_id
+                with patch("esptool.detect_chip", return_value=rom), patch.object(
+                    tool, "connected_ports", return_value=["test-port"]
+                ), redirect_stdout(io.StringIO()):
+                    if error:
+                        with self.assertRaisesRegex(ValueError, error), tool.connection("test-port"):
+                            self.fail("An unsupported flash must not be used")
+                        stub.read_flash.assert_not_called()
+                    else:
+                        with tool.connection("test-port") as badge:
+                            export = self.path / "xmc.xiansave"
+                            tool.apply(badge, "export", export)
+                            self.assertEqual(tool.decode_backup(export)[1],
+                                             self.flash.read_flash(tool.NVS_ADDR, tool.NVS_SIZE))
+                        stub.flash_set_parameters.assert_called_once_with(8 * 1024 * 1024)
+                stub.hard_reset.assert_called_once_with(uses_usb=True)
+                stub._port.close.assert_called_once_with()
 
     def test_roundtrip_and_preimport_backup(self):
         original = b"old!" * (tool.NVS_SIZE // 4)
